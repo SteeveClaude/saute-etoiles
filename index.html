@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Saute-Étoiles — guide de saut d'étoiles</title>
 <meta name="claude:search" content="Carte du ciel interactive pour le saut d'étoiles au télescope, inspirée d'un cercle de réglage numérique. On cherche un objet, on suit la flèche et les écarts en hauteur et azimut, avec un mode manuel au doigt ou un mode capteurs du téléphone. Fond sombre avec mode rouge de nuit, listes d'observation et objets personnalisés.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Saute-Étoiles">
+<meta name="theme-color" content="#05070d">
 <style>
 :root{--bg:#05070d;--fg:#d7e3ff;--dim:#6b7a99;--acc:#ffd166;--tgt:#ff5d73;--ui:#111827cc;--bd:#2b3650;--star:#ffffff;--dso:#7fd1ff}
 body.night{--bg:#0a0000;--fg:#ff6a5c;--dim:#7a2a24;--acc:#ff9a8a;--tgt:#ff3b2f;--ui:#1a0505cc;--bd:#4a1410;--star:#ff7a6b;--dso:#ff5a4a}
@@ -74,6 +80,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   <label><input id="optNight" type="checkbox"> Mode rouge de nuit</label>
   <label><input id="optLines" type="checkbox"> Lignes des constellations</label>
   <label><input id="optLabels" type="checkbox"> Noms des objets</label>
+  <label><input id="optWake" type="checkbox"> Garder l'écran allumé</label>
 
   <h3>Liste d'observation</h3>
   <div class="small">Noms séparés par des espaces, virgules ou lignes. Commentaires entre parenthèses.</div>
@@ -250,7 +257,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 
 /* ================= ÉTAT ================= */
-const DEFAULTS={lat:45.78,lon:-74.0,magStar:4.5,magDso:9,night:false,lines:true,labels:true,fov:40,
+const DEFAULTS={lat:45.78,lon:-74.0,magStar:4.5,magDso:9,night:false,lines:true,labels:true,wake:true,fov:40,
   watch:'M31 M13 M57 Albireo M45 M42 M81 (galaxies voisines)\nMizar',user:'Ma_cible, 05h35m17s, -05 23 28'};
 const S=Object.assign({},DEFAULTS);
 try{Object.assign(S,JSON.parse(localStorage.getItem('saute-etoiles')||'{}'))}catch(e){}
@@ -487,7 +494,7 @@ function fillForm(){
   $('lat').value=S.lat;$('lon').value=S.lon;
   $('magStar').value=S.magStar;$('magDso').value=S.magDso;
   $('vStar').textContent=S.magStar;$('vDso').textContent=S.magDso;
-  $('optNight').checked=S.night;$('optLines').checked=S.lines;$('optLabels').checked=S.labels;
+  $('optNight').checked=S.night;$('optLines').checked=S.lines;$('optLabels').checked=S.labels;$('optWake').checked=S.wake;
   $('watch').value=S.watch;$('user').value=S.user;
   document.body.classList.toggle('night',S.night);readColors();
 }
@@ -501,12 +508,26 @@ function bind(id,key,conv,after){
 function fillFormLight(){$('vStar').textContent=S.magStar;$('vDso').textContent=S.magDso;document.body.classList.toggle('night',S.night);readColors()}
 bind('lat','lat',parseFloat);bind('lon','lon',parseFloat);
 bind('magStar','magStar',parseFloat);bind('magDso','magDso',parseFloat);
-bind('optNight','night',x=>x);bind('optLines','lines',x=>x);bind('optLabels','labels',x=>x);
+bind('optNight','night',x=>x);bind('optLines','lines',x=>x);bind('optLabels','labels',x=>x);bind('optWake','wake',x=>x,wake);
 bind('watch','watch',x=>x,parseWatch);bind('user','user',x=>x,rebuild);
 $('bSet').onclick=()=>{$('modal').style.display='flex'};
 $('bClose').onclick=()=>{$('modal').style.display='none'};
 $('modal').addEventListener('pointerdown',e=>{if(e.target===$('modal'))$('modal').style.display='none'});
 $('bReset').onclick=()=>{try{localStorage.removeItem('saute-etoiles')}catch(e){}Object.assign(S,DEFAULTS);fillForm();rebuild();frame()};
+
+/* ================= ÉCRAN ALLUMÉ ET HORS LIGNE ================= */
+let wl=null;
+async function wake(){
+  try{
+    if(!S.wake){if(wl){await wl.release();wl=null}return}
+    if('wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){
+      wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}
+  }catch(e){wl=null}
+}
+// le verrou doit être demandé après un geste de l'utilisateur, et refait au retour sur la page
+addEventListener('pointerdown',wake);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js')}catch(e){}
 
 /* ================= DÉMARRAGE ================= */
 fillForm();rebuild();resize();
