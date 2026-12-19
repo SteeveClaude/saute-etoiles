@@ -1,6 +1,6 @@
 // Service worker : permet de faire fonctionner l'application sans réseau.
 // Pour forcer une mise à jour chez tous les appareils, changez le numéro de VERSION.
-const VERSION = 'saute-etoiles-v1';
+const VERSION = 'saute-etoiles-v2';
 const FICHIERS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

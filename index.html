@@ -43,6 +43,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   <button id="bAlign">Aligner</button>
   <div class="row"><button id="bZm">−</button><button id="bZp">+</button><span id="fovTxt" style="color:var(--dim)"></span></div>
   <div class="row"><button id="bPrev">&lt;</button><button id="bNext">&gt;</button><span id="wlTxt" style="color:var(--dim)"></span></div>
+  <select id="listSel" aria-label="Liste d'observation" style="max-width:150px"></select>
 </div>
 <div class="bar" id="right">
   <div class="row"><button id="bMode">Manuel</button><button id="bSet" aria-label="Réglages">⚙</button></div>
@@ -212,7 +213,27 @@ M101,14.0535,54.349,7.9,gal,Galaxie du Moulinet
 M103,1.5538,60.66,7.4,open,Amas ouvert de Cassiopée
 M104,12.6664,-11.623,8.0,gal,Galaxie du Sombrero
 NGC869,2.319,57.133,3.7,open,Amas double (h Persei)
-NGC884,2.373,57.15,3.8,open,Amas double (chi Persei)`;
+NGC884,2.373,57.15,3.8,open,Amas double (chi Persei)
+M43,5.5919,-5.268,9.0,neb,Nébuleuse de De Mairan
+M78,5.7796,0.014,8.3,neb,Nébuleuse par réflexion d'Orion
+M77,2.7113,-0.013,8.9,gal,Galaxie spirale de Seyfert
+NGC1535,4.2377,-12.739,9.6,neb,Œil de Cléopâtre
+NGC2403,7.6143,65.603,8.4,gal,Galaxie spirale de la Girafe
+M79,5.4029,-24.524,7.7,glob,Globulaire d'hiver du Lièvre
+Tombaugh_5,3.795,59.083,8.4,open,Amas ouvert de la Girafe
+Miram,2.845,55.895,3.8,dbl,η Persei (STF 307)
+32_Eridani,3.9049,-2.955,4.8,dbl,STF 470
+Lambda_Tauri,4.0114,12.490,3.4,var,Binaire à éclipses (Algol)
+W_Orionis,5.0897,1.178,5.8,carb,Étoile carbonée
+U_Camelopardalis,3.6967,62.648,6.9,carb,Étoile carbonée
+UU_Aurigae,6.6089,38.445,5.1,carb,Étoile carbonée
+Cascade_de_Kemble,3.95,63.0,4.0,aster,Chaîne d'étoiles de 2°
+Chat_du_Cheshire,5.45,35.0,5.0,aster,Astérisme du Cocher`;
+
+// listes intégrées (une par mois, ajoutées chaque mois avec le guide)
+const GUIDES={
+  'Guide décembre 2026':'M42 M43 M78 M77 NGC1535 NGC2403 M79 M38 Tombaugh_5 Miram 32_Eridani Lambda_Tauri Betelgeuse W_Orionis U_Camelopardalis UU_Aurigae Cascade_de_Kemble Chat_du_Cheshire M45'
+};
 
 // paires d'étoiles reliées (ids de STARS)
 const LINES=[
@@ -224,13 +245,13 @@ const LINES=[
  ['Markab','Scheat'],['Scheat','Alpheratz'],['Alpheratz','Algenib'],['Algenib','Markab'],['Alpheratz','Mirach'],['Mirach','Almach']
 ];
 
-const TYPE_FR={star:'Étoile',gal:'Galaxie',neb:'Nébuleuse',open:'Amas ouvert',glob:'Amas globulaire',user:'Objet perso'};
+const TYPE_FR={dbl:'Étoile double',var:'Étoile variable',carb:'Étoile carbonée',aster:'Astérisme',star:'Étoile',gal:'Galaxie',neb:'Nébuleuse',open:'Amas ouvert',glob:'Amas globulaire',user:'Objet perso'};
 
 /* ================= OUTILS ================= */
 const D2R=Math.PI/180;
 const $=i=>document.getElementById(i);
 const STARS=STARS_RAW.trim().split('\n').map(l=>{const p=l.split(',');return{id:p[0],name:p[0].replace(/_/g,' '),ra:+p[1]*15,dec:+p[2],mag:+p[3],type:'star'}});
-const DSOS=DSOS_RAW.trim().split('\n').map(l=>{const p=l.split(',');return{id:p[0],name:p[5]?p[0]+' · '+p[5]:p[0],ra:+p[1]*15,dec:+p[2],mag:+p[3],type:p[4]}});
+const DSOS=DSOS_RAW.trim().split('\n').map(l=>{const p=l.split(',');return{id:p[0],name:p[5]?p[0].replace(/_/g,' ')+' · '+p[5]:p[0].replace(/_/g,' '),ra:+p[1]*15,dec:+p[2],mag:+p[3],type:p[4]}});
 const BYID={};
 
 function parseCoord(s,isRA){
@@ -258,7 +279,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 
 /* ================= ÉTAT ================= */
 const DEFAULTS={lat:45.78,lon:-74.0,magStar:4.5,magDso:9,night:false,lines:true,labels:true,wake:true,fov:40,
-  watch:'M31 M13 M57 Albireo M45 M42 M81 (galaxies voisines)\nMizar',user:'Ma_cible, 05h35m17s, -05 23 28'};
+  listSel:'perso',watch:'M31 M13 M57 Albireo M45 M42 M81 (galaxies voisines)\nMizar',user:'Ma_cible, 05h35m17s, -05 23 28'};
 const S=Object.assign({},DEFAULTS);
 try{Object.assign(S,JSON.parse(localStorage.getItem('saute-etoiles')||'{}'))}catch(e){}
 function save(){try{localStorage.setItem('saute-etoiles',JSON.stringify(S))}catch(e){}}
@@ -288,7 +309,7 @@ function rebuild(){
   parseWatch();
 }
 function parseWatch(){
-  const txt=S.watch.replace(/\([^)]*\)/g,' ');
+  const txt=(GUIDES[S.listSel]||S.watch).replace(/\([^)]*\)/g,' ');
   watchList=txt.split(/[\s,]+/).filter(Boolean).map(n=>BYID[n.toLowerCase()]).filter(Boolean);
   if(wlIdx>=watchList.length)wlIdx=-1;
   $('wlTxt').textContent=watchList.length?(wlIdx+1)+'/'+watchList.length:'';
@@ -366,6 +387,10 @@ function frame(){
       else if(o.type==='neb')ctx.rect(o.px-r,o.py-r,2*r,2*r);
       else if(o.type==='glob'){ctx.arc(o.px,o.py,r,0,7);ctx.moveTo(o.px-r,o.py);ctx.lineTo(o.px+r,o.py);ctx.moveTo(o.px,o.py-r);ctx.lineTo(o.px,o.py+r)}
       else if(o.type==='open'){ctx.setLineDash([3,3]);ctx.arc(o.px,o.py,r,0,7)}
+      else if(o.type==='dbl'){ctx.arc(o.px-r*.6,o.py,r*.35,0,7);ctx.moveTo(o.px+r,o.py);ctx.arc(o.px+r*.6,o.py,r*.35,0,7)}
+      else if(o.type==='var'){ctx.arc(o.px,o.py,r*.9,0,7);ctx.moveTo(o.px+1.5,o.py);ctx.arc(o.px,o.py,1.5,0,7)}
+      else if(o.type==='carb'){ctx.moveTo(o.px,o.py-r);ctx.lineTo(o.px+r,o.py);ctx.lineTo(o.px,o.py+r);ctx.lineTo(o.px-r,o.py);ctx.closePath()}
+      else if(o.type==='aster'){ctx.setLineDash([2,3]);ctx.rect(o.px-r,o.py-r,2*r,2*r)}
       else{ctx.moveTo(o.px-r,o.py);ctx.lineTo(o.px+r,o.py);ctx.moveTo(o.px,o.py-r);ctx.lineTo(o.px,o.py+r)}
       ctx.stroke();ctx.setLineDash([]);
     }
@@ -529,8 +554,16 @@ addEventListener('pointerdown',wake);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
 try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js')}catch(e){}
 
+/* ================= CHOIX DE LA LISTE ================= */
+function fillLists(){
+  const sel=$('listSel');
+  sel.innerHTML='<option value="perso">Ma liste</option>'+Object.keys(GUIDES).map(k=>'<option>'+k+'</option>').join('');
+  sel.value=GUIDES[S.listSel]?S.listSel:'perso';
+}
+$('listSel').addEventListener('change',e=>{S.listSel=e.target.value;wlIdx=-1;save();parseWatch()});
+
 /* ================= DÉMARRAGE ================= */
-fillForm();rebuild();resize();
+fillForm();fillLists();rebuild();resize();
 $('sensTxt').textContent='Capteurs non activés. Le mode manuel fonctionne au doigt ou à la souris.';
 frame();
 </script>
